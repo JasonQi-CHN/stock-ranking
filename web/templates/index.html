@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A股量化排名系统</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --border: #2a2d3a;
+    --text: #e1e4ed;
+    --text-secondary: #8b8fa3;
+    --up: #ef4444;
+    --down: #22c55e;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --rank-gold: #f59e0b;
+    --header-bg: #141720;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .header .subtitle {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .sort-btns {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .sort-btn {
+    padding: 8px 20px;
+    background: transparent;
+    color: var(--text-secondary);
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.15s;
+    border-right: 1px solid var(--border);
+  }
+  .sort-btn:last-child { border-right: none; }
+  .sort-btn:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .sort-btn.active {
+    background: var(--accent);
+    color: #fff;
+  }
+  .board-select {
+    padding: 8px 32px 8px 12px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b8fa3' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+  .board-select:focus { outline: none; border-color: var(--accent); }
+  .stats {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .stats span { color: var(--text); font-weight: 600; }
+
+  /* Table */
+  .table-container {
+    margin: 0 24px 24px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  thead {
+    background: var(--header-bg);
+    position: sticky;
+    top: 0;
+  }
+  th {
+    padding: 12px 10px;
+    text-align: right;
+    font-weight: 600;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    letter-spacing: 0.3px;
+  }
+  th:first-child, th:nth-child(4) { text-align: left; }
+  th.sort-col {
+    color: var(--accent);
+    background: rgba(59,130,246,0.08);
+  }
+  td {
+    padding: 10px;
+    text-align: right;
+    border-bottom: 1px solid rgba(42,45,58,0.5);
+  }
+  td:first-child, td:nth-child(4) { text-align: left; }
+  tbody tr:hover { background: rgba(255,255,255,0.02); }
+  tbody tr:nth-child(even) { background: rgba(255,255,255,0.01); }
+  tbody tr:nth-child(even):hover { background: rgba(255,255,255,0.03); }
+
+  .code { font-family: "JetBrains Mono", "Fira Code", monospace; font-size: 12px; color: #a0a4b8; }
+  .name { font-weight: 500; }
+  .rank-cell { font-weight: 700; font-size: 14px; }
+  .rank-1 { color: #f59e0b; }
+  .rank-2 { color: #94a3b8; }
+  .rank-3 { color: #d97706; }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .board-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    background: rgba(59,130,246,0.15);
+    color: #60a5fa;
+  }
+  .board-tag.st { background: rgba(239,68,68,0.15); color: #f87171; }
+  .board-tag.bse { background: rgba(245,158,11,0.15); color: #fbbf24; }
+
+  /* Pagination */
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px 24px 24px;
+  }
+  .page-btn {
+    padding: 6px 14px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  .page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .page-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .page-info { font-size: 13px; color: var(--text-secondary); padding: 0 8px; }
+
+  /* Top20 Section */
+  .section-title {
+    padding: 0 24px 12px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .top20-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 12px;
+    padding: 0 24px 24px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .card-rank {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    background: var(--accent);
+    color: #fff;
+  }
+  .card-code { font-size: 13px; color: var(--text-secondary); font-family: monospace; }
+  .card-name { font-weight: 600; }
+  .card-ret { margin-left: auto; font-weight: 700; font-size: 15px; }
+  .card-body { font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
+  .concept-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  .concept-tag {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    background: rgba(139,143,163,0.12);
+    color: var(--text-secondary);
+  }
+  .news-item {
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(42,45,58,0.3);
+    font-size: 11px;
+  }
+  .news-item:last-child { border-bottom: none; }
+
+  /* Loading & Empty */
+  .loading {
+    text-align: center;
+    padding: 60px;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+  .empty {
+    text-align: center;
+    padding: 80px;
+    color: var(--text-secondary);
+  }
+  .empty p { font-size: 14px; }
+  .empty .hint { font-size: 12px; margin-top: 8px; color: rgba(139,143,163,0.6); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>A股量化排名系统</h1>
+  <div class="subtitle">全市场 3日 / 5日 / 10日 涨幅排名 · 数据来源: Tushare</div>
+</div>
+
+<div class="controls" id="controls">
+  <div class="sort-btns" id="sortBtns">
+    <button class="sort-btn active" data-sort="3d">按3日排名</button>
+    <button class="sort-btn" data-sort="5d">按5日排名</button>
+    <button class="sort-btn" data-sort="10d">按10日排名</button>
+  </div>
+  <select class="board-select" id="boardSelect">
+    <option value="all">全部板块</option>
+    <option value="主板">主板 (10%)</option>
+    <option value="创业板">创业板 (20%)</option>
+    <option value="科创板">科创板 (20%)</option>
+    <option value="北交所">北交所 (30%)</option>
+    <option value="ST板块">ST板块 (5%)</option>
+  </select>
+  <div class="stats" id="stats">共 <span id="totalCount">-</span> 只股票</div>
+</div>
+
+<div class="table-container">
+  <table>
+    <thead>
+      <tr>
+        <th id="th_rank_3d" class="sort-col">3日排名</th>
+        <th id="th_rank_5d">5日排名</th>
+        <th id="th_rank_10d">10日排名</th>
+        <th>股票代码</th>
+        <th>股票名称</th>
+        <th>3日涨幅</th>
+        <th>5日涨幅</th>
+        <th>10日涨幅</th>
+        <th>涨跌幅限制</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody">
+      <tr><td colspan="9" class="loading">加载中...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="pagination" id="pagination"></div>
+
+<div class="section-title">3日涨幅 Top 20 概念与事件</div>
+<div class="top20-cards" id="top20Cards">
+  <div class="loading" style="grid-column:1/-1">加载中...</div>
+</div>
+
+<script>
+const state = { sort: '3d', board: 'all', page: 1, perPage: 50 };
+
+// ---- Sort buttons ----
+document.getElementById('sortBtns').addEventListener('click', e => {
+  const btn = e.target.closest('.sort-btn');
+  if (!btn) return;
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.sort = btn.dataset.sort;
+  state.page = 1;
+  updateSortHeader();
+  loadRankings();
+});
+
+// ---- Board select ----
+document.getElementById('boardSelect').addEventListener('change', e => {
+  state.board = e.target.value;
+  state.page = 1;
+  loadRankings();
+});
+
+// ---- Pagination (delegated) ----
+document.getElementById('pagination').addEventListener('click', e => {
+  const btn = e.target.closest('.page-btn');
+  if (!btn || btn.disabled) return;
+  state.page = parseInt(btn.dataset.page);
+  loadRankings();
+  window.scrollTo({ top: 200, behavior: 'smooth' });
+});
+
+function updateSortHeader() {
+  document.querySelectorAll('thead th[id^="th_rank"]').forEach(th => th.classList.remove('sort-col'));
+  const target = document.getElementById('th_rank_' + state.sort);
+  if (target) target.classList.add('sort-col');
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById('tableBody');
+  if (!data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="empty"><p>暂无数据</p><p class="hint">请先运行 main.py 采集数据</p></td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(r => {
+    const ret3 = r.ret_3d != null ? r.ret_3d.toFixed(2) : '-';
+    const ret5 = r.ret_5d != null ? r.ret_5d.toFixed(2) : '-';
+    const ret10 = r.ret_10d != null ? r.ret_10d.toFixed(2) : '-';
+    const r3cls = r.ret_3d > 0 ? 'up' : (r.ret_3d < 0 ? 'down' : '');
+    const r5cls = r.ret_5d > 0 ? 'up' : (r.ret_5d < 0 ? 'down' : '');
+    const r10cls = r.ret_10d > 0 ? 'up' : (r.ret_10d < 0 ? 'down' : '');
+    const rankCls = n => n <= 3 ? `rank-${n}` : '';
+    const boardCls = r.board === 'ST板块' ? 'st' : (r.board === '北交所' ? 'bse' : '');
+    return `<tr>
+      <td class="rank-cell ${rankCls(r.rank_3d)}">${r.rank_3d ?? '-'}</td>
+      <td class="rank-cell ${rankCls(r.rank_5d)}">${r.rank_5d ?? '-'}</td>
+      <td class="rank-cell ${rankCls(r.rank_10d)}">${r.rank_10d ?? '-'}</td>
+      <td class="code">${r.ts_code}</td>
+      <td class="name">${r.name}</td>
+      <td class="${r3cls}">${ret3}%</td>
+      <td class="${r5cls}">${ret5}%</td>
+      <td class="${r10cls}">${ret10}%</td>
+      <td><span class="board-tag ${boardCls}">${r.board_limit}%</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderPagination(pages, currentPage) {
+  const container = document.getElementById('pagination');
+  if (pages <= 1) { container.innerHTML = ''; return; }
+  let html = `<button class="page-btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>上一页</button>`;
+  const start = Math.max(1, currentPage - 2);
+  const end = Math.min(pages, currentPage + 2);
+  for (let i = start; i <= end; i++) {
+    html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" data-page="${i}">${i}</button>`;
+  }
+  html += `<button class="page-btn" data-page="${currentPage + 1}" ${currentPage === pages ? 'disabled' : ''}>下一页</button>`;
+  html += `<span class="page-info">第 ${currentPage}/${pages} 页</span>`;
+  container.innerHTML = html;
+}
+
+async function loadRankings() {
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '<tr><td colspan="9" class="loading">加载中...</td></tr>';
+  try {
+    const params = new URLSearchParams({ sort: state.sort, board: state.board, page: state.page, per_page: state.perPage });
+    const resp = await fetch('/api/rank?' + params);
+    const json = await resp.json();
+    renderTable(json.data);
+    renderPagination(json.pages, json.page);
+    document.getElementById('totalCount').textContent = json.total;
+    updateSortHeader();
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="9" class="empty"><p>加载失败</p><p class="hint">请确认已运行 main.py，且 Web 服务正常</p></td></tr>';
+  }
+}
+
+async function loadTop20() {
+  const container = document.getElementById('top20Cards');
+  try {
+    const resp = await fetch('/api/top20');
+    const data = await resp.json();
+    if (!data || data.length === 0) {
+      container.innerHTML = '<div class="empty" style="grid-column:1/-1"><p>暂无前20数据</p><p class="hint">运行 main.py 时将自动采集</p></div>';
+      return;
+    }
+    container.innerHTML = data.map(r => `
+      <div class="card">
+        <div class="card-header">
+          <span class="card-rank">${r.rank_3d}</span>
+          <span class="card-code">${r.ts_code}</span>
+          <span class="card-name">${r.name}</span>
+          <span class="card-ret ${r.ret_3d > 0 ? 'up' : 'down'}">${r.ret_3d.toFixed(2)}%</span>
+        </div>
+        <div class="card-body">
+          <div>行业: ${r.industry || '未知'}</div>
+          ${r.concepts && r.concepts.length > 0 ? `
+            <div class="concept-list">${r.concepts.map(c => `<span class="concept-tag">${c}</span>`).join('')}</div>
+          ` : '<div style="margin:4px 0;color:rgba(139,143,163,0.5)">暂无概念数据</div>'}
+          ${r.news && r.news.length > 0 ? r.news.map(n => `
+            <div class="news-item"><strong>${n.title}</strong> ${n.source ? '('+n.source+')' : ''}</div>
+          `).join('') : '<div style="font-size:11px;color:rgba(139,143,163,0.5)">暂无相关新闻</div>'}
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    container.innerHTML = '<div class="empty" style="grid-column:1/-1"><p>加载前20信息失败</p></div>';
+  }
+}
+
+// Init
+loadRankings();
+loadTop20();
+</script>
+</body>
+</html>

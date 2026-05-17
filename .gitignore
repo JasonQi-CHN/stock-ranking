@@ -1,0 +1,26 @@
+# 数据缓存与输出
+cache/
+output/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Claude
+.claude/
+
+# 其他
+opencli-extension/
+opencli-extension.zip
+.env
